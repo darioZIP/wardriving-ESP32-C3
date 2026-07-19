@@ -1,0 +1,25 @@
+{
+	"folders": [
+		{
+			"name": "pioarduinoTest",
+			"path": "../../pioarduinoTest"
+		},
+		{
+			"name": "SSD1306sampleCode",
+			"path": "../../SSD1306sampleCode"
+		},
+		{
+			"name": "wifiScanner",
+			"path": "../../wifiScanner"
+		},
+		{
+			"name": "sdREADER",
+			"path": "../../sdREADER"
+		},
+		{
+			"name": "wardriving-ESP32",
+			"path": ".."
+		}
+	],
+	"settings": {}
+}
