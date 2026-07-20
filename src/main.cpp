@@ -2,8 +2,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include "SSD1306Wire.h"
-
-
+#include <ezButton.h>
 
 // Initializing screen object 'display'
 SSD1306Wire display(0x3c, SDA, SCL);
@@ -13,27 +12,22 @@ unsigned long currentTime = 0; // Current time, fetched from millis()
 int pollingRate= 20; // Used to choose how often to poll button state.
 // {button press, second, minute}
 unsigned long previousTime[4] = {0}; // Previous time when action got executed.
-
 int counter[3] = {0}; // HH:MM:SS
 
-// BUTTON VARIABLES
-struct Button {
-  const uint8_t PIN;
-  volatile uint32_t numberKeyPresses;
-  volatile bool pressed;
-};
 
-int buttonCooldown = 200;
-Button button1 = {4, 0, false};
-Button button2 = {3, 0, false};
-
+//
+// BUTTON VARIABLES 
+ezButton button1(4);
+ezButton button2(3);
+#define DEBOUNCE_TIME = 100
+int buttonCooldown = 25;
+// Not necessary right now. Needs to be populated.
+//struct buttonStats {  
+//};
+int lastPressed = 0;
+unsigned long last_button_time = 0;
 //variables to keep track of the timing of recent interrupts || To be shared between all buttons.
-volatile unsigned long button_time = 0;
-volatile unsigned long last_button_time = 0;
-
-
-
-
+unsigned long button_time = 0;
 
 void printTime() {
   display.clear();
@@ -41,26 +35,26 @@ void printTime() {
   display.setFont(ArialMT_Plain_24);
   display.drawString(0,0, "Time: " + String(counter[0]) + ":" + String(counter[1]) + ":" + String(counter[2]));
   
-  if (button1.pressed) {
-    display.drawString(0, 30, "Button pressed!");
+  if (lastPressed != 0) {
+    display.drawString(0, 30, "BTN" + String(lastPressed));
   }
   display.display();
 }
 
-
-// Functions here:
-// function stored in IRAM (Faster than loading from cache)
-void IRAM_ATTR isr() {
-   button_time = millis();
-   // Debounce. Will ignore any input for 200ms since last recored press.
- if (button_time > last_button_time + buttonCooldown) {
-      button1.numberKeyPresses++;
-      button1.pressed = true;
-     last_button_time = button_time;
-}
+// Updates last time an action was done (example button pressed)
+void lastTime(int i){
+  previousTime[i] = currentTime;
 }
 
+// hardcoded to previousTime array.
+bool compareTime(int i, int y){
+if (currentTime < previousTime[i] + y)
+  {
+    return false;
+  }
 
+return true;
+}
 
 
 void setup() {
@@ -69,9 +63,13 @@ void setup() {
   Serial.println("Starting setup...");
   
   // Button initialization
-  pinMode(button1.PIN, INPUT_PULLUP);
-  attachInterrupt(button1.PIN, isr, FALLING);
+  //pinMode(button1.PIN, INPUT_PULLUP);
+  //pinMode(button2.PIN,INPUT_PULLUP);
+  //attachInterrupt(button1.PIN, isr, FALLING);
+  //attachInterrupt(button2.PIN, isr, FALLING);
 
+  button1.setDebounceTime(buttonCooldown);
+  button2.setDebounceTime(buttonCooldown);
 
   // Display initialization
   Serial.println("Display initialization...");
@@ -86,23 +84,38 @@ void setup() {
 
 
 void loop() {  
-  currentTime = millis(); 
-
-  // Implemented poll for unlimited amount of buttons.
-  // Each 20ms, check status of buttons.
-  if (currentTime > previousTime[0] + pollingRate) {
-      previousTime[0] = currentTime; // each xx ms, update previousTime[0].
-    
-    // Check if button1 is pressed.
-    if (button1.pressed) {
-    printTime();
-    button1.pressed = false;
-    Serial.println("Button pressed.");
+  currentTime = millis();
+  
+  // Initializes button state check. 
+  button1.loop();
+  button2.loop();
+  int button1_state = button1.getState();  // the state after debounce
+  int button2_state = button2.getState();  // the state after debounce
+  
+  // Checks for which button has been pressed.
+  if (button1.isPressed()) {
+  lastTime(0);
+  Serial.println("Button1 pressed");
+  lastPressed = 1;
   }
-    
+
+  if (button2.isPressed()) {
+    lastTime(0),
+    Serial.println("Button2 pressed");
+    lastPressed = 2;
+  }
   
+  // Forget last pressed button.
+  if (compareTime(0,1000)) {
+    lastPressed = 0;
+  }
   
-  
+  /*
+  // After one sec, forget last button pressed.
+  if(currentTime > previousTime[0] + 1000) {
+    lastPressed = 0;
+  }
+  */
   // Minute counter
   if(counter[1] == 60) {
     previousTime[2] = currentTime;
@@ -144,9 +157,6 @@ void loop() {
     // call print function here.
     printTime();
   }
-
-  
-  
-
 }
+
 

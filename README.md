@@ -8,7 +8,11 @@ First press "CTRL + K", then "CTRL + 0" (NOT NUMPAD!)
 /.pio/libdeps/esp32-c3-devkitm-1/ESP8266 and ESP32 OLED driver for SSD1306 displays/examples/SSD1306SimpleDemo/SSD1306SimpleDemo.ino
 
 *Useful sources*
-https://lastminuteengineers.com/handling-esp32-gpio-interrupts-tutorial/
-https://lastminuteengineers.com/handling-esp32-gpio-interrupts-tutorial/
-https://www.learncpp.com/cpp-tutorial/header-files/
+- https://lastminuteengineers.com
+
+- handling-esp32-gpio-interrupts-tutorial/
+
+- https://lastminuteengineers.com/handling-esp32-gpio-interrupts-tutorial/
+- https://www.learncpp.com/cpp-tutorial/header-files/
+- https://esp32io.com/tutorials/esp32-button
 
