@@ -3,12 +3,17 @@
 #include <Wire.h>
 #include "SSD1306Wire.h"
 
+
+
 // Initializing screen object 'display'
 SSD1306Wire display(0x3c, SDA, SCL);
 
 // INTERNAL CLOCK VARIABLES
 unsigned long currentTime = 0; // Current time, fetched from millis() 
+int pollingRate= 20; // Used to choose how often to poll button state.
+// {button press, second, minute}
 unsigned long previousTime[4] = {0}; // Previous time when action got executed.
+
 int counter[3] = {0}; // HH:MM:SS
 
 // BUTTON VARIABLES
@@ -18,22 +23,16 @@ struct Button {
   volatile bool pressed;
 };
 
+int buttonCooldown = 200;
 Button button1 = {4, 0, false};
-//variables to keep track of the timing of recent interrupts
+Button button2 = {3, 0, false};
+
+//variables to keep track of the timing of recent interrupts || To be shared between all buttons.
 volatile unsigned long button_time = 0;
 volatile unsigned long last_button_time = 0;
 
 
-// Functions here:
-// function stored in IRAM (Faster than loading from cache)
-void IRAM_ATTR isr() {
-  button_time = millis();
- if (button_time - last_button_time > 250) {
-      button1.numberKeyPresses++;
-      button1.pressed = true;
-     last_button_time = button_time;
-}
-}
+
 
 
 void printTime() {
@@ -47,6 +46,22 @@ void printTime() {
   }
   display.display();
 }
+
+
+// Functions here:
+// function stored in IRAM (Faster than loading from cache)
+void IRAM_ATTR isr() {
+   button_time = millis();
+   // Debounce. Will ignore any input for 200ms since last recored press.
+ if (button_time > last_button_time + buttonCooldown) {
+      button1.numberKeyPresses++;
+      button1.pressed = true;
+     last_button_time = button_time;
+}
+}
+
+
+
 
 void setup() {
   Serial.begin(9600);
@@ -70,14 +85,23 @@ void setup() {
 }
 
 
-void loop() {
+void loop() {  
   currentTime = millis(); 
-  // Button handling
-  
-  
-  
 
-
+  // Implemented poll for unlimited amount of buttons.
+  // Each 20ms, check status of buttons.
+  if (currentTime > previousTime[0] + pollingRate) {
+      previousTime[0] = currentTime; // each xx ms, update previousTime[0].
+    
+    // Check if button1 is pressed.
+    if (button1.pressed) {
+    printTime();
+    button1.pressed = false;
+    Serial.println("Button pressed.");
+  }
+    
+  
+  
   
   // Minute counter
   if(counter[1] == 60) {
@@ -121,13 +145,7 @@ void loop() {
     printTime();
   }
 
-  if (button1.pressed) {
-    Serial.println("Button pressed!");
-    if (currentTime > previousTime[3] + 800 || previousTime[3] == 0) {
-      previousTime[3] = currentTime;
-      button1.pressed = false;
-    }
-  }
+  
   
 
 }
