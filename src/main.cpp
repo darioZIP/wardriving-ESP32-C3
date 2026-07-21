@@ -6,6 +6,9 @@
 #include "FS.h"
 #include "SD.h"
 #include "SPI.h"
+#include <TinyGPSPlus.h>
+#include <SoftwareSerial.h>
+//#include "gpsTest.h"
 // Initializing screen object 'display'
 SSD1306Wire display(0x3c, SDA, SCL);
 
@@ -18,10 +21,19 @@ SSD1306Wire display(0x3c, SDA, SCL);
 #define mosi 6
 #define cs 7
 
+// GPS Vars etc.
+static const int RXPin = 0, TXPin = 1; // !Make sure RX GPS -> TX ESP and vice versa.
+static const uint32_t GPSBaud = 9600; 
+// The TinyGPSPlus object
+TinyGPSPlus gps;
+// The serial connection to the GPS device
+SoftwareSerial ss(RXPin, TXPin);
+
 
 //
 // INTERNAL CLOCK VARIABLES
 unsigned long currentTime = 0; // Current time, fetched from millis() 
+unsigned long previousTimeGPS = 0;
 int pollingRate= 20; // Used to choose how often to poll button state.
 // {button press, second, minute}
 unsigned long previousTime[4] = {0}; // Previous time when action got executed.
@@ -30,8 +42,8 @@ int counter[3] = {0}; // HH:MM:SS
 
 //
 // BUTTON VARIABLES 
-ezButton button1(0);
-ezButton button2(1);
+ezButton button1(21);
+ezButton button2(20);
 #define DEBOUNCE_TIME = 100
 int buttonCooldown = 25;
 // Not necessary right now. Needs to be populated.
@@ -289,34 +301,6 @@ void testFileIO(fs::FS &fs, const char * path){
   file.close();
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 void initSD() {
   Serial.println("Inside initSD setup");
   // MicroSD Test
@@ -364,19 +348,70 @@ void initSD() {
 }
 
 
+void displayInfo()
+{
+  Serial.print(F("Location: ")); 
+  if (gps.location.isValid())
+  {
+    Serial.print(gps.location.lat(), 6);
+    Serial.print(F(","));
+    Serial.print(gps.location.lng(), 6);
+  }
+  else
+  {
+    Serial.print(F("INVALID"));
+  }
+
+  Serial.print(F("  Date/Time: "));
+  if (gps.date.isValid())
+  {
+    Serial.print(gps.date.month());
+    Serial.print(F("/"));
+    Serial.print(gps.date.day());
+    Serial.print(F("/"));
+    Serial.print(gps.date.year());
+  }
+  else
+  {
+    Serial.print(F("INVALID"));
+  }
+
+  Serial.print(F(" "));
+  if (gps.time.isValid())
+  {
+    if (gps.time.hour() < 10) Serial.print(F("0"));
+    Serial.print(gps.time.hour());
+    Serial.print(F(":"));
+    if (gps.time.minute() < 10) Serial.print(F("0"));
+    Serial.print(gps.time.minute());
+    Serial.print(F(":"));
+    if (gps.time.second() < 10) Serial.print(F("0"));
+    Serial.print(gps.time.second());
+    Serial.print(F("."));
+    if (gps.time.centisecond() < 10) Serial.print(F("0"));
+    Serial.print(gps.time.centisecond());
+  }
+  else
+  {
+    Serial.print(F("INVALID"));
+  }
+
+  Serial.println();
+}
+
 void setup() {
   Serial.begin(9600);
   delay(1000);
   Serial.println("Starting setup...");
 
-
+  // Starting GPS Module
+  ss.begin(GPSBaud);
   
   // Button init
   button1.setDebounceTime(buttonCooldown);
   button2.setDebounceTime(buttonCooldown);
 
- initSD();
-
+ //initSD();
   // Display init
   Serial.println("Display initialization...");
   display.init();
@@ -386,8 +421,9 @@ void setup() {
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.drawString(0,0, "dario.zip");
   display.display();
-}
 
+  
+}
 
 void loop() {  
   currentTime = millis();
@@ -397,7 +433,23 @@ void loop() {
   int button1_state = button1.getState();  // the state after debounce
   int button2_state = button2.getState();  // the state after debounce
 
-  //MicroSDCard check
+
+  //TODO STORAGE IMPLEMENTATION
+
+
+  //gpsTest
+  
+  while (ss.available() > 0) {
+    previousTimeGPS = currentTime;
+    if (gps.encode(ss.read()))
+      displayInfo();
+
+  if (millis() > 5000 && gps.charsProcessed() < 10)
+  {
+    Serial.println(F("No GPS detected: check wiring."));
+    while(true);
+  }
+}
 
   // Checks for which button has been pressed.
   buttonCheck();

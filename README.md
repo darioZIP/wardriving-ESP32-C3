@@ -2,7 +2,7 @@ Note: the SSD1306 library I've been using so far seems to not be working well wi
 -Seemed like some libraries were a decade-old. Fixed it by manually specifing the framework repository in the platform.ini file
 platform = https://github.com/pioarduino/platform-espressif32/releases/download/stable/platform-espressif32.zip
 -I have then decided to change it for another one, developed my thingpulse. Important! Keep the board model as it is, since there seems not to be an official header/board for the ESP32 C3 Super Mini. 
-
+- Default RX/TX Pins are wired to USB TTL! So not usable for comunication with the GPS Module.
 - To collapse all functions in a file:
 First press "CTRL + K", then "CTRL + 0" (NOT NUMPAD!)
 
