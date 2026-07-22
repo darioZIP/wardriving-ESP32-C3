@@ -22,7 +22,7 @@ SSD1306Wire display(0x3c, SDA, SCL);
 #define cs 7
 
 // GPS Vars etc.
-static const int RXPin = 0, TXPin = 1; // !Make sure RX GPS -> TX ESP and vice versa.
+static const int RXPin = 21, TXPin = 20; // !Make sure RX GPS -> TX ESP and vice versa.
 static const uint32_t GPSBaud = 9600; 
 // The TinyGPSPlus object
 TinyGPSPlus gps;
@@ -35,6 +35,7 @@ SoftwareSerial ss(RXPin, TXPin);
 unsigned long currentTime = 0; // Current time, fetched from millis() 
 unsigned long previousTimeGPS = 0;
 int pollingRate= 20; // Used to choose how often to poll button state.
+
 // {button press, second, minute}
 unsigned long previousTime[4] = {0}; // Previous time when action got executed.
 int counter[3] = {0}; // HH:MM:SS
@@ -42,8 +43,8 @@ int counter[3] = {0}; // HH:MM:SS
 
 //
 // BUTTON VARIABLES 
-ezButton button1(21);
-ezButton button2(20);
+ezButton button1(0);
+ezButton button2(1);
 #define DEBOUNCE_TIME = 100
 int buttonCooldown = 25;
 // Not necessary right now. Needs to be populated.
@@ -408,11 +409,14 @@ void setup() {
   ss.begin(GPSBaud);
   
   // Button init
-  button1.setDebounceTime(buttonCooldown);
-  button2.setDebounceTime(buttonCooldown);
+  //button1.setDebounceTime(buttonCooldown);
+  //button2.setDebounceTime(buttonCooldown);
 
  //initSD();
   // Display init
+  
+  
+  /*
   Serial.println("Display initialization...");
   display.init();
   display.clear();
@@ -421,41 +425,57 @@ void setup() {
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.drawString(0,0, "dario.zip");
   display.display();
-
+*/
   
 }
 
 void loop() {  
+  
   currentTime = millis();
   // Initializes button state check. 
-  button1.loop();
-  button2.loop();
-  int button1_state = button1.getState();  // the state after debounce
-  int button2_state = button2.getState();  // the state after debounce
+  
+  //button1.loop();
+  //button2.loop();
+  //int button1_state = button1.getState();  // the state after debounce
+  //int button2_state = button2.getState();  // the state after debounce
 
 
   //TODO STORAGE IMPLEMENTATION
 
 
   //gpsTest
-  
+  // This sketch displays information every time a new sentence is correctly encoded.
   while (ss.available() > 0) {
-    previousTimeGPS = currentTime;
-    if (gps.encode(ss.read()))
-      displayInfo();
+    if (gps.encode(ss.read()));
+  }
 
+// 2. Check if 5 seconds (5000 milliseconds) have passed
+  if (currentTime >= previousTimeGPS + 5000) {
+
+    previousTimeGPS = currentTime; // Reset the timer
+
+    // 3. Print the data (only if the GPS has a valid fix)
+    if (gps.location.isValid()) {
+      Serial.print(F("Latitude: "));
+      Serial.print(gps.location.lat(), 6);
+      Serial.print(F(", Longitude: "));
+      Serial.println(gps.location.lng(), 6);
+    } else {
+      Serial.println(F("Searching for GPS signal..."));
+    }
+  }
+
+  /*
   if (millis() > 5000 && gps.charsProcessed() < 10)
   {
     Serial.println(F("No GPS detected: check wiring."));
-    while(true);
   }
-}
-
+ */
   // Checks for which button has been pressed.
-  buttonCheck();
+  //buttonCheck();
   
   // Keeps track of the time. Used as scheduler.
-  timeCounter();
+  //timeCounter();
 
   
 }
