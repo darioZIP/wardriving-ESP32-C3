@@ -19,6 +19,8 @@ First press "CTRL + K", then "CTRL + 0" (NOT NUMPAD!)
 - https://esp32io.com/tutorials/esp32-button
 - https://alexlubbock.com/micro-sd-adapter-esp8266-esp32 
 
+SSD1306 Display (Using default ESP32 pins)
+
 Wemos Micro SD Card Shield pins:
 D8 - SS
 D7 - MOSI

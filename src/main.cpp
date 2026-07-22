@@ -1,3 +1,5 @@
+// TODO! dismantle timestamp array. And refactor it to using the lastFetch struct.
+
 // Libraries inclusion
 #include <Arduino.h>
 #include <Wire.h>
@@ -8,10 +10,34 @@
 #include "SPI.h"
 #include <TinyGPSPlus.h>
 #include <SoftwareSerial.h>
+#include <string>
+#include <format>
+
+
 //#include "gpsTest.h"
 // Initializing screen object 'display'
+#define SDA 7
+#define SCL 6
 SSD1306Wire display(0x3c, SDA, SCL);
 
+struct  {
+double latitude = 0;
+double longitude = 0;
+double altitude = 0;
+int refreshRate = 5000; // How often positionition will be fetched by module.
+} position;
+
+struct {
+unsigned long position = 0;
+unsigned long btn1 = 0;
+unsigned long btn2 = 0;
+} lastFetch;
+
+struct {
+int position = 5000;
+int second = 1000;
+int halfsec = 500;
+} refreshRate;
 
 // SPI MicroSD VARIABLES
 // Using default pins btw
@@ -55,11 +81,26 @@ unsigned long last_button_time = 0;
 //variables to keep track of the timing of recent interrupts || To be shared between all buttons.
 unsigned long button_time = 0;
 
+
+
+void displayLocation() {
+  display.setTextAlignment(TEXT_ALIGN_LEFT);
+  display.setFont(ArialMT_Plain_10);
+  display.drawString(0,20,""+String(position.altitude,5));
+  display.drawString(0,30,""+String(position.longitude,5));
+
+
+
+  //display.drawString(0,60, std::to_string(gps.location.lng());
+}
+
+
 void printTime() {
   display.clear();
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.setFont(ArialMT_Plain_24);
   display.drawString(0,0, "Time: " + String(counter[0]) + ":" + String(counter[1]) + ":" + String(counter[2]));
+  displayLocation();
   
   if (lastPressed != 0) {
     display.drawString(0, 30, "BTN" + String(lastPressed));
@@ -103,7 +144,7 @@ void timeCounter() {
     
   }
   // Second counter
-  if(currentTime > previousTime[1] + 1000) {
+  if(currentTime > previousTime[1] + refreshRate.second) {
     previousTime[1] = currentTime;
 
     // Half-sec resettato
@@ -116,7 +157,7 @@ void timeCounter() {
   }
 
   // Half-sec counter
-  if(currentTime > previousTime[2] + 500){
+  if(currentTime > previousTime[2] + refreshRate.halfsec){
     previousTime[2] = currentTime;
     counter[2]++;
     Serial.println("Half a second has passed.");Serial.println("\n");
@@ -349,56 +390,26 @@ void initSD() {
 }
 
 
-void displayInfo()
+void printLocation()
 {
-  Serial.print(F("Location: ")); 
-  if (gps.location.isValid())
-  {
-    Serial.print(gps.location.lat(), 6);
-    Serial.print(F(","));
-    Serial.print(gps.location.lng(), 6);
-  }
-  else
-  {
-    Serial.print(F("INVALID"));
-  }
-
-  Serial.print(F("  Date/Time: "));
-  if (gps.date.isValid())
-  {
-    Serial.print(gps.date.month());
-    Serial.print(F("/"));
-    Serial.print(gps.date.day());
-    Serial.print(F("/"));
-    Serial.print(gps.date.year());
-  }
-  else
-  {
-    Serial.print(F("INVALID"));
-  }
-
-  Serial.print(F(" "));
-  if (gps.time.isValid())
-  {
-    if (gps.time.hour() < 10) Serial.print(F("0"));
-    Serial.print(gps.time.hour());
-    Serial.print(F(":"));
-    if (gps.time.minute() < 10) Serial.print(F("0"));
-    Serial.print(gps.time.minute());
-    Serial.print(F(":"));
-    if (gps.time.second() < 10) Serial.print(F("0"));
-    Serial.print(gps.time.second());
-    Serial.print(F("."));
-    if (gps.time.centisecond() < 10) Serial.print(F("0"));
-    Serial.print(gps.time.centisecond());
-  }
-  else
-  {
-    Serial.print(F("INVALID"));
-  }
-
-  Serial.println();
+  // 3. Print the data (only if the GPS has a valid fix)
+    if (gps.location.isValid()) {
+      Serial.print(F("Latitude: "));
+      position.latitude = gps.location.lat();
+      Serial.print(position.latitude,6);
+      
+      Serial.print(F(", Longitude: "));
+      position.longitude = gps.location.lng();
+      Serial.print(position.longitude,6);
+      Serial.print(F(", Altitude: "));
+      position.altitude = gps.altitude.meters(),
+      Serial.print(position.altitude);
+      Serial.println("");
+    } else {
+      Serial.println(F("Searching for GPS signal..."));
+    }
 }
+
 
 void setup() {
   Serial.begin(9600);
@@ -416,7 +427,7 @@ void setup() {
   // Display init
   
   
-  /*
+  
   Serial.println("Display initialization...");
   display.init();
   display.clear();
@@ -425,7 +436,7 @@ void setup() {
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.drawString(0,0, "dario.zip");
   display.display();
-*/
+
   
 }
 
@@ -443,26 +454,18 @@ void loop() {
   //TODO STORAGE IMPLEMENTATION
 
 
-  //gpsTest
-  // This sketch displays information every time a new sentence is correctly encoded.
+  // Fetches data from GPS Module
   while (ss.available() > 0) {
     if (gps.encode(ss.read()));
   }
 
 // 2. Check if 5 seconds (5000 milliseconds) have passed
-  if (currentTime >= previousTimeGPS + 5000) {
-
+  if (currentTime >= previousTimeGPS + refreshRate.position) {
     previousTimeGPS = currentTime; // Reset the timer
 
-    // 3. Print the data (only if the GPS has a valid fix)
-    if (gps.location.isValid()) {
-      Serial.print(F("Latitude: "));
-      Serial.print(gps.location.lat(), 6);
-      Serial.print(F(", Longitude: "));
-      Serial.println(gps.location.lng(), 6);
-    } else {
-      Serial.println(F("Searching for GPS signal..."));
-    }
+    printLocation();
+    displayLocation();
+    
   }
 
   /*
@@ -475,7 +478,7 @@ void loop() {
   //buttonCheck();
   
   // Keeps track of the time. Used as scheduler.
-  //timeCounter();
+  timeCounter();
 
   
 }
