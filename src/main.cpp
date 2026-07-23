@@ -1,4 +1,4 @@
-// TODO! dismantle timestamp array. And refactor it to using the lastFetch struct.
+// TODO! dismantle timestamp array. And refactor it to using the timestamp struct.
 
 // Libraries inclusion
 #include <Arduino.h>
@@ -29,9 +29,11 @@ int refreshRate = 5000; // How often positionition will be fetched by module.
 
 struct {
 unsigned long position = 0;
+unsigned long btn = 0;
 unsigned long btn1 = 0;
 unsigned long btn2 = 0;
-} lastFetch;
+unsigned long sec = 0;
+} timestamp;
 
 struct {
 int position = 5000;
@@ -39,13 +41,24 @@ int second = 1000;
 int halfsec = 500;
 } refreshRate;
 
+struct {
+int sec = 0;
+int min = 0;
+} counter;
+
+struct {
+bool gps = true;
+bool screen = true;
+bool sd = true;
+} enableFeature;
+
 // SPI MicroSD VARIABLES
 // Using default pins btw
 #define REASSIGN_PINS
-#define sck 4
-#define miso 5
-#define mosi 6
-#define cs 7
+#define sck 2
+#define miso 1
+#define mosi 5
+#define cs 0
 
 // GPS Vars etc.
 static const int RXPin = 21, TXPin = 20; // !Make sure RX GPS -> TX ESP and vice versa.
@@ -62,9 +75,7 @@ unsigned long currentTime = 0; // Current time, fetched from millis()
 unsigned long previousTimeGPS = 0;
 int pollingRate= 20; // Used to choose how often to poll button state.
 
-// {button press, second, minute}
-unsigned long previousTime[4] = {0}; // Previous time when action got executed.
-int counter[3] = {0}; // HH:MM:SS
+
 
 
 //
@@ -99,7 +110,7 @@ void printTime() {
   display.clear();
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.setFont(ArialMT_Plain_24);
-  display.drawString(0,0, "Time: " + String(counter[0]) + ":" + String(counter[1]) + ":" + String(counter[2]));
+  display.drawString(0,0, "Time: " + String(counter.min) + ":" + String(counter.sec));
   displayLocation();
   
   if (lastPressed != 0) {
@@ -109,13 +120,16 @@ void printTime() {
 }
 
 // Updates last time an action was done (example button pressed)
-void lastTime(int i){
-  previousTime[i] = currentTime;
+// NEEDS TO BE FIXED!
+/*
+void lastTime(std::string i){
+  position.i = currentTime;
 }
+  */
 
 // hardcoded to previousTime array.
-bool compareTime(int i, int y){
-if (currentTime < previousTime[i] + y)
+bool compareTime(unsigned long i, unsigned long y){
+if (i < y)
   {
     return false;
   }
@@ -124,57 +138,40 @@ return true;
 }
 
 void timeCounter() {
-  // Minute counter
-  if(counter[1] == 60) {
-    previousTime[2] = currentTime;
- 
-    // Reset all counters
-    if(counter[0] == 59) {
-      counter[0] = 0;
-      counter[1] = 0;
-      counter[2] = 0;
+  // Reset all counters
+    if(counter.min == 59) {
+      counter.min = 0;
+      counter.sec = 0;
     }
-
+    // Minute counter
+  if(counter.sec == 59) {
     // Incrementa conteggio minuti
-    counter[0]++;
+    counter.min++;
     // Riporta a 0 conteggio secondi
-    counter[1] = 0;
-  
+    counter.sec = 0;
     Serial.println("Printing on screen...\n");
-    
   }
   // Second counter
-  if(currentTime > previousTime[1] + refreshRate.second) {
-    previousTime[1] = currentTime;
-
-    // Half-sec resettato
-    counter[2] = 0;
-
-    // Incrementa secondi
-    counter[1]++;
+  if(currentTime > timestamp.sec + refreshRate.second) {
+    // Updates seconds timestamp.
+    timestamp.sec = currentTime;
+    // Increase seconds counter.
+    counter.sec++;
     Serial.println("A second has passed.\n");
-    // call print function here.
-  }
-
-  // Half-sec counter
-  if(currentTime > previousTime[2] + refreshRate.halfsec){
-    previousTime[2] = currentTime;
-    counter[2]++;
-    Serial.println("Half a second has passed.");Serial.println("\n");
-    // call print function here.
     printTime();
   }
+
 }
 
 void buttonCheck() {
 if (button1.isPressed()) {
-  lastTime(0);
+  timestamp.btn = currentTime;
   Serial.println("Button1 pressed");
   lastPressed = 1;
   }
 
   if (button2.isPressed()) {
-    lastTime(0),
+    timestamp.btn = currentTime;
     Serial.println("Button2 pressed");
     lastPressed = 2;
   }
@@ -406,7 +403,13 @@ void printLocation()
       Serial.print(position.altitude);
       Serial.println("");
     } else {
-      Serial.println(F("Searching for GPS signal..."));
+
+      Serial.println(F("Invalid/Searching for GPS signal..."));
+      position.latitude = gps.location.lat();
+      position.longitude = gps.location.lng();
+      Serial.print("|LAT: " + String(position.latitude,6));
+      Serial.print("|LGT: "+ String(position.longitude,6));
+      Serial.println("");
     }
 }
 
@@ -443,6 +446,7 @@ void setup() {
 void loop() {  
   
   currentTime = millis();
+  
   // Initializes button state check. 
   
   //button1.loop();
@@ -455,25 +459,25 @@ void loop() {
 
 
   // Fetches data from GPS Module
+  // Should be non-blocking. 
   while (ss.available() > 0) {
     if (gps.encode(ss.read()));
   }
 
 // 2. Check if 5 seconds (5000 milliseconds) have passed
-  if (currentTime >= previousTimeGPS + refreshRate.position) {
-    previousTimeGPS = currentTime; // Reset the timer
-
+  if (currentTime >= timestamp.position + refreshRate.position) {
+    timestamp.position = currentTime; // Reset the timer
     printLocation();
-    displayLocation();
-    
+    displayLocation(); 
   }
-
-  /*
+  
   if (millis() > 5000 && gps.charsProcessed() < 10)
   {
     Serial.println(F("No GPS detected: check wiring."));
+
+
   }
- */
+ 
   // Checks for which button has been pressed.
   //buttonCheck();
   
