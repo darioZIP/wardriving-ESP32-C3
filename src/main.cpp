@@ -13,43 +13,48 @@
 #include <string>
 #include <format>
 
-
-//#include "gpsTest.h"
-// Initializing screen object 'display'
+// #include "gpsTest.h"
+//  Initializing screen object 'display'
 #define SDA 7
 #define SCL 6
 SSD1306Wire display(0x3c, SDA, SCL);
 
-struct  {
-double latitude = 0;
-double longitude = 0;
-double altitude = 0;
-int refreshRate = 5000; // How often positionition will be fetched by module.
+struct
+{
+  double latitude = 0;
+  double longitude = 0;
+  double altitude = 0;
+  int refreshRate = 5000; // How often positionition will be fetched by module.
 } position;
 
-struct {
-unsigned long position = 0;
-unsigned long btn = 0;
-unsigned long btn1 = 0;
-unsigned long btn2 = 0;
-unsigned long sec = 0;
+struct
+{
+  unsigned long position = 0;
+  unsigned long btn = 0;
+  unsigned long btn1 = 0;
+  unsigned long btn2 = 0;
+  unsigned long sec = 0;
 } timestamp;
 
-struct {
-int position = 5000;
-int second = 1000;
-int halfsec = 500;
+struct
+{
+  int position = 5000;
+  int second = 1000;
+  int halfsec = 500;
 } refreshRate;
 
-struct {
-int sec = 0;
-int min = 0;
+struct
+{
+  int sec = 0;
+  int min = 0;
 } counter;
 
-struct {
-bool gps = true;
-bool screen = true;
-bool sd = true;
+struct
+{
+  bool gps = false;
+  bool screen = true;
+  bool sd = true;
+  bool buttons = false;
 } enableFeature;
 
 // SPI MicroSD VARIABLES
@@ -59,61 +64,56 @@ bool sd = true;
 #define miso 1
 #define mosi 5
 #define cs 0
+uint8_t cardType;
+
 
 // GPS Vars etc.
 static const int RXPin = 21, TXPin = 20; // !Make sure RX GPS -> TX ESP and vice versa.
-static const uint32_t GPSBaud = 9600; 
+static const uint32_t GPSBaud = 9600;
 // The TinyGPSPlus object
 TinyGPSPlus gps;
 // The serial connection to the GPS device
 SoftwareSerial ss(RXPin, TXPin);
 
-
 //
 // INTERNAL CLOCK VARIABLES
-unsigned long currentTime = 0; // Current time, fetched from millis() 
+unsigned long currentTime = 0; // Current time, fetched from millis()
 unsigned long previousTimeGPS = 0;
-int pollingRate= 20; // Used to choose how often to poll button state.
-
-
-
+int pollingRate = 20; // Used to choose how often to poll button state.
 
 //
-// BUTTON VARIABLES 
+// BUTTON VARIABLES
 ezButton button1(0);
 ezButton button2(1);
 #define DEBOUNCE_TIME = 100
 int buttonCooldown = 25;
 // Not necessary right now. Needs to be populated.
-//struct buttonStats {  
+// struct buttonStats {
 //};
 int lastPressed = 0;
 unsigned long last_button_time = 0;
-//variables to keep track of the timing of recent interrupts || To be shared between all buttons.
+// variables to keep track of the timing of recent interrupts || To be shared between all buttons.
 unsigned long button_time = 0;
 
-
-
-void displayLocation() {
+void displayLocation()
+{
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.setFont(ArialMT_Plain_10);
-  display.drawString(0,20,""+String(position.altitude,5));
-  display.drawString(0,30,""+String(position.longitude,5));
-
-
-
-  //display.drawString(0,60, std::to_string(gps.location.lng());
+  display.drawString(0, 20, "" + String(position.latitude, 5));
+  display.drawString(0, 30, "" + String(position.longitude, 5));
+  display.drawString(0, 40, "" + String(position.altitude, 5));
 }
 
-
-void printTime() {
+void displayTime()
+{
   display.clear();
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.setFont(ArialMT_Plain_24);
-  display.drawString(0,0, "Time: " + String(counter.min) + ":" + String(counter.sec));
+  display.drawString(0, 0, "Time: " + String(counter.min) + ":" + String(counter.sec));
   displayLocation();
-  
-  if (lastPressed != 0) {
+
+  if (lastPressed != 0)
+  {
     display.drawString(0, 30, "BTN" + String(lastPressed));
   }
   display.display();
@@ -128,23 +128,27 @@ void lastTime(std::string i){
   */
 
 // hardcoded to previousTime array.
-bool compareTime(unsigned long i, unsigned long y){
-if (i < y)
+bool compareTime(unsigned long i, unsigned long y)
+{
+  if (i < y)
   {
     return false;
   }
 
-return true;
+  return true;
 }
 
-void timeCounter() {
+void timeCounter()
+{
   // Reset all counters
-    if(counter.min == 59) {
-      counter.min = 0;
-      counter.sec = 0;
-    }
-    // Minute counter
-  if(counter.sec == 59) {
+  if (counter.min == 59)
+  {
+    counter.min = 0;
+    counter.sec = 0;
+  }
+  // Minute counter
+  if (counter.sec == 59)
+  {
     // Incrementa conteggio minuti
     counter.min++;
     // Riporta a 0 conteggio secondi
@@ -152,59 +156,74 @@ void timeCounter() {
     Serial.println("Printing on screen...\n");
   }
   // Second counter
-  if(currentTime > timestamp.sec + refreshRate.second) {
+  if (currentTime > timestamp.sec + refreshRate.second)
+  {
     // Updates seconds timestamp.
     timestamp.sec = currentTime;
     // Increase seconds counter.
     counter.sec++;
     Serial.println("A second has passed.\n");
-    printTime();
+    if (enableFeature.screen == true)
+    {
+      displayTime();
+    }
   }
-
 }
 
-void buttonCheck() {
-if (button1.isPressed()) {
-  timestamp.btn = currentTime;
-  Serial.println("Button1 pressed");
-  lastPressed = 1;
+void buttonCheck()
+{
+  if (button1.isPressed())
+  {
+    timestamp.btn = currentTime;
+    Serial.println("Button1 pressed");
+    lastPressed = 1;
   }
 
-  if (button2.isPressed()) {
+  if (button2.isPressed())
+  {
     timestamp.btn = currentTime;
     Serial.println("Button2 pressed");
     lastPressed = 2;
   }
-  
+
   // Forget last pressed button.
-  if (compareTime(0,1000)) {
+  if (compareTime(0, 1000))
+  {
     lastPressed = 0;
   }
 }
 
 // MicroSD Functions
-void listDir(fs::FS &fs, const char * dirname, uint8_t levels){
+void listDir(fs::FS &fs, const char *dirname, uint8_t levels)
+{
   Serial.printf("Listing directory: %s\n", dirname);
 
   File root = fs.open(dirname);
-  if(!root){
+  if (!root)
+  {
     Serial.println("Failed to open directory");
     return;
   }
-  if(!root.isDirectory()){
+  if (!root.isDirectory())
+  {
     Serial.println("Not a directory");
     return;
   }
 
   File file = root.openNextFile();
-  while(file){
-    if(file.isDirectory()){
+  while (file)
+  {
+    if (file.isDirectory())
+    {
       Serial.print("  DIR : ");
       Serial.println(file.name());
-      if(levels){
-        listDir(fs, file.name(), levels -1);
+      if (levels)
+      {
+        listDir(fs, file.name(), levels - 1);
       }
-    } else {
+    }
+    else
+    {
       Serial.print("  FILE: ");
       Serial.print(file.name());
       Serial.print("  SIZE: ");
@@ -214,103 +233,136 @@ void listDir(fs::FS &fs, const char * dirname, uint8_t levels){
   }
 }
 
-void createDir(fs::FS &fs, const char * path){
+void createDir(fs::FS &fs, const char *path)
+{
   Serial.printf("Creating Dir: %s\n", path);
-  if(fs.mkdir(path)){
+  if (fs.mkdir(path))
+  {
     Serial.println("Dir created");
-  } else {
+  }
+  else
+  {
     Serial.println("mkdir failed");
   }
 }
 
-void removeDir(fs::FS &fs, const char * path){
+void removeDir(fs::FS &fs, const char *path)
+{
   Serial.printf("Removing Dir: %s\n", path);
-  if(fs.rmdir(path)){
+  if (fs.rmdir(path))
+  {
     Serial.println("Dir removed");
-  } else {
+  }
+  else
+  {
     Serial.println("rmdir failed");
   }
 }
 
-void readFile(fs::FS &fs, const char * path){
+void readFile(fs::FS &fs, const char *path)
+{
   Serial.printf("Reading file: %s\n", path);
 
   File file = fs.open(path);
-  if(!file){
+  if (!file)
+  {
     Serial.println("Failed to open file for reading");
     return;
   }
 
   Serial.print("Read from file: ");
-  while(file.available()){
+  while (file.available())
+  {
     Serial.write(file.read());
   }
   file.close();
 }
 
-void writeFile(fs::FS &fs, const char * path, const char * message){
+void writeFile(fs::FS &fs, const char *path, const char *message)
+{
   Serial.printf("Writing file: %s\n", path);
 
   File file = fs.open(path, FILE_WRITE);
-  if(!file){
+  if (!file)
+  {
     Serial.println("Failed to open file for writing");
     return;
   }
-  if(file.print(message)){
+  if (file.print(message))
+  {
     Serial.println("File written");
-  } else {
+  }
+  else
+  {
     Serial.println("Write failed");
   }
   file.close();
 }
 
-void appendFile(fs::FS &fs, const char * path, const char * message){
+void appendFile(fs::FS &fs, const char *path, const char *message)
+{
   Serial.printf("Appending to file: %s\n", path);
 
   File file = fs.open(path, FILE_APPEND);
-  if(!file){
+  if (!file)
+  {
     Serial.println("Failed to open file for appending");
     return;
   }
-  if(file.print(message)){
-      Serial.println("Message appended");
-  } else {
+  if (file.print(message))
+  {
+    Serial.println("Message appended");
+  }
+  else
+  {
     Serial.println("Append failed");
   }
   file.close();
 }
 
-void renameFile(fs::FS &fs, const char * path1, const char * path2){
+void renameFile(fs::FS &fs, const char *path1, const char *path2)
+{
   Serial.printf("Renaming file %s to %s\n", path1, path2);
-  if (fs.rename(path1, path2)) {
+  if (fs.rename(path1, path2))
+  {
     Serial.println("File renamed");
-  } else {
+  }
+  else
+  {
     Serial.println("Rename failed");
   }
 }
 
-void deleteFile(fs::FS &fs, const char * path){
+void deleteFile(fs::FS &fs, const char *path)
+{
   Serial.printf("Deleting file: %s\n", path);
-  if(fs.remove(path)){
+  if (fs.remove(path))
+  {
     Serial.println("File deleted");
-  } else {
+  }
+  else
+  {
     Serial.println("Delete failed");
   }
 }
 
-void testFileIO(fs::FS &fs, const char * path){
+void testFileIO(fs::FS &fs, const char *path)
+{
   File file = fs.open(path);
   static uint8_t buf[512];
   size_t len = 0;
   uint32_t start = millis();
   uint32_t end = start;
-  if(file){
+  if (file)
+  {
     len = file.size();
     size_t flen = len;
     start = millis();
-    while(len){
+    while (len)
+    {
       size_t toRead = len;
-      if(toRead > 512){
+      if (toRead > 512)
+      {
         toRead = 512;
       }
       file.read(buf, toRead);
@@ -319,20 +371,23 @@ void testFileIO(fs::FS &fs, const char * path){
     end = millis() - start;
     Serial.printf("%u bytes read for %u ms\n", flen, end);
     file.close();
-  } else {
+  }
+  else
+  {
     Serial.println("Failed to open file for reading");
   }
 
-
   file = fs.open(path, FILE_WRITE);
-  if(!file){
+  if (!file)
+  {
     Serial.println("Failed to open file for writing");
     return;
   }
 
   size_t i;
   start = millis();
-  for(i=0; i<2048; i++){
+  for (i = 0; i < 2048; i++)
+  {
     file.write(buf, 512);
   }
   end = millis() - start;
@@ -340,35 +395,31 @@ void testFileIO(fs::FS &fs, const char * path){
   file.close();
 }
 
-void initSD() {
+void initSD()
+{
   Serial.println("Inside initSD setup");
-  // MicroSD Test
-//
-#ifdef REASSIGN_PINS
-  SPI.begin(sck, miso, mosi, cs);
-  //SD.begin();
-  if (!SD.begin(cs)) {
-#else
-  if (!SD.begin()) {
-#endif
-    Serial.println("Card Mount Failed");
-    return;
-  }
-  uint8_t cardType = SD.cardType();
 
-  if (cardType == CARD_NONE) {
+  if (cardType == CARD_NONE)
+  {
     Serial.println("No SD card attached");
     return;
   }
 
   Serial.print("SD Card Type: ");
-  if (cardType == CARD_MMC) {
+  if (cardType == CARD_MMC)
+  {
     Serial.println("MMC");
-  } else if (cardType == CARD_SD) {
+  }
+  else if (cardType == CARD_SD)
+  {
     Serial.println("SDSC");
-  } else if (cardType == CARD_SDHC) {
+  }
+  else if (cardType == CARD_SDHC)
+  {
     Serial.println("SDHC");
-  } else {
+  }
+  else
+  {
     Serial.println("UNKNOWN");
   }
 
@@ -386,105 +437,141 @@ void initSD() {
   listDir(SD, "/", 0);
 }
 
-
 void printLocation()
 {
   // 3. Print the data (only if the GPS has a valid fix)
-    if (gps.location.isValid()) {
-      Serial.print(F("Latitude: "));
-      position.latitude = gps.location.lat();
-      Serial.print(position.latitude,6);
-      
-      Serial.print(F(", Longitude: "));
-      position.longitude = gps.location.lng();
-      Serial.print(position.longitude,6);
-      Serial.print(F(", Altitude: "));
-      position.altitude = gps.altitude.meters(),
-      Serial.print(position.altitude);
-      Serial.println("");
-    } else {
-
-      Serial.println(F("Invalid/Searching for GPS signal..."));
-      position.latitude = gps.location.lat();
-      position.longitude = gps.location.lng();
-      Serial.print("|LAT: " + String(position.latitude,6));
-      Serial.print("|LGT: "+ String(position.longitude,6));
-      Serial.println("");
-    }
-}
-
-
-void setup() {
-  Serial.begin(9600);
-  delay(1000);
-  Serial.println("Starting setup...");
-
-  // Starting GPS Module
-  ss.begin(GPSBaud);
-  
-  // Button init
-  //button1.setDebounceTime(buttonCooldown);
-  //button2.setDebounceTime(buttonCooldown);
-
- //initSD();
-  // Display init
-  
-  
-  
-  Serial.println("Display initialization...");
-  display.init();
-  display.clear();
-  display.flipScreenVertically();
-  display.setFont(ArialMT_Plain_24);
-  display.setTextAlignment(TEXT_ALIGN_LEFT);
-  display.drawString(0,0, "dario.zip");
-  display.display();
-
-  
-}
-
-void loop() {  
-  
-  currentTime = millis();
-  
-  // Initializes button state check. 
-  
-  //button1.loop();
-  //button2.loop();
-  //int button1_state = button1.getState();  // the state after debounce
-  //int button2_state = button2.getState();  // the state after debounce
-
-
-  //TODO STORAGE IMPLEMENTATION
-
-
-  // Fetches data from GPS Module
-  // Should be non-blocking. 
-  while (ss.available() > 0) {
-    if (gps.encode(ss.read()));
-  }
-
-// 2. Check if 5 seconds (5000 milliseconds) have passed
-  if (currentTime >= timestamp.position + refreshRate.position) {
-    timestamp.position = currentTime; // Reset the timer
-    printLocation();
-    displayLocation(); 
-  }
-  
-  if (millis() > 5000 && gps.charsProcessed() < 10)
+  if (gps.location.isValid())
   {
-    Serial.println(F("No GPS detected: check wiring."));
+    Serial.print(F("Latitude: "));
+    position.latitude = gps.location.lat();
+    Serial.print(position.latitude, 6);
 
-
+    Serial.print(F(", Longitude: "));
+    position.longitude = gps.location.lng();
+    Serial.print(position.longitude, 6);
+    Serial.print(F(", Altitude: "));
+    position.altitude = gps.altitude.meters(),
+    Serial.print(position.altitude);
+    Serial.println("");
   }
- 
-  // Checks for which button has been pressed.
-  //buttonCheck();
-  
-  // Keeps track of the time. Used as scheduler.
-  timeCounter();
+  else
+  {
 
-  
+    Serial.println(F("Invalid/Searching for GPS signal..."));
+    position.latitude = gps.location.lat();
+    position.longitude = gps.location.lng();
+    Serial.print("|LAT: " + String(position.latitude, 6));
+    Serial.print("|LGT: " + String(position.longitude, 6));
+    Serial.println("");
+  }
 }
 
+void setup()
+{
+  Serial.begin(9600);
+  delay(3000);
+  Serial.println("Starting setup...");
+  Serial.println("Buttons: " + String(enableFeature.buttons));
+  Serial.println("GPS: " + String(enableFeature.gps));
+  Serial.println("MicroSD: " + String(enableFeature.sd));
 
+  if (enableFeature.gps == true)
+  { // Starting GPS Module
+    Serial.println("Init GPS...");
+    ss.begin(GPSBaud);
+  }
+
+  if (enableFeature.buttons == true)
+  {
+    // Button init
+    Serial.println("Init buttons...");
+    button1.setDebounceTime(buttonCooldown);
+    button2.setDebounceTime(buttonCooldown);
+  }
+
+  if (enableFeature.sd == true)
+  {
+    #ifdef REASSIGN_PINS
+  SPI.begin(sck, miso, mosi, cs);
+  if (!SD.begin(cs)) {
+#else
+  if (!SD.begin()) {
+#endif
+    Serial.println("Card Mount Failed");
+    return;
+  }
+  cardType = SD.cardType();
+
+  if (cardType == CARD_NONE) {
+    Serial.println("No SD card attached");
+  }
+    initSD();
+  }
+
+  // Display init
+  if (enableFeature.screen == true)
+  {
+    Serial.println("Display initialization...");
+    display.init();
+    display.clear();
+    display.flipScreenVertically();
+    display.setFont(ArialMT_Plain_24);
+    display.setTextAlignment(TEXT_ALIGN_LEFT);
+    display.drawString(0, 0, "dario.zip");
+    display.display();
+  }
+  Serial.println("Waiting before going into loop()...");
+  delay(3000);
+}
+
+void loop()
+{
+
+  currentTime = millis();
+  timeCounter(); // Internally keeps track of time
+
+  // Checks button status
+  if (enableFeature.buttons == true)
+  {
+    button1.loop();
+    button2.loop();
+    int button1_state = button1.getState(); // the state after debounce
+    int button2_state = button2.getState(); // the state after debounce
+  }
+
+  // TODO STORAGE IMPLEMENTATION
+
+  if (enableFeature.gps == true)
+  {
+    // Fetches data from GPS Module | Should be non blocking.
+    while (ss.available() > 0)
+    {
+      if (gps.encode(ss.read()))
+        ;
+    }
+
+    // When data is ready, grab it each 'refreshRate.position' seconds.
+    if (currentTime >= timestamp.position + refreshRate.position)
+    {
+      timestamp.position = currentTime; // Reset the timer
+      printLocation();
+
+      // NOTE: This needs to be improved.
+      if (enableFeature.screen == true)
+      {
+        displayLocation();
+      }
+    }
+
+    // Checks if GPS module is connected.
+    if (millis() > 5000 && gps.charsProcessed() < 10)
+    {
+      Serial.println(F("No GPS detected: check wiring."));
+    }
+  }
+  // Checks for which button has been pressed.
+  if (enableFeature.buttons == true)
+  {
+    buttonCheck();
+  }
+}
