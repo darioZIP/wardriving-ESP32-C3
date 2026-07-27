@@ -53,7 +53,7 @@ struct
 struct
 {
   bool gps = true;
-  bool screen = false;
+  bool screen = true;
   bool sd = false;
   bool buttons = false;
   bool map = false;
@@ -102,20 +102,44 @@ unsigned long last_button_time = 0;
 // variables to keep track of the timing of recent interrupts || To be shared between all buttons.
 unsigned long button_time = 0;
 
-int startFromRight(std::string input){
-return 3;
-  //String inputString = input;
-//return display.getStringWidth(inputString);
+// Calculates start X coordinate so that it is right-centered.
+int calculateOffsetRight(const int& valueWidth) {
+ return displayWidth - (valueWidth);
 }
+
+// Calculates the width of the input (Supports String, string and double)
+int calculateWidth(const String& inputString)
+{
+  Serial.println("Inside String override");
+  Serial.println(display.getStringWidth(inputString.c_str()));
+  Serial.println(display.getStringWidth(String(inputString)));
+  return calculateOffsetRight(display.getStringWidth(inputString.c_str()));
+}
+int calculateWidth(const std::string& inputString){  
+  Serial.println("Inside std::string override");
+  return calculateOffsetRight(display.getStringWidth(inputString.c_str()));
+}
+
+/*
+int calculateWidth(const int16_t& number) {
+  Serial.println("Inside int16_t override");
+  int tmp = calculateOffsetRight(display.getStringWidth(String(number)));
+  return tmp;
+}
+*/
+int calculateWidth(const double& number) {
+  return calculateOffsetRight(display.getStringWidth(String(number,5)));
+}
+
+
 
 void displayLocation()
 {
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.setFont(ArialMT_Plain_10);
-  display.drawString(0,startFromRight(to_string(position.latitude)),""+String(position.altitude,5));
-  display.drawString(0, 20, "" + String(position.latitude, 5));
-  display.drawString(0, 30, "" + String(position.longitude, 5));
-  display.drawString(0, 40, "" + String(position.altitude, 5));
+  display.drawString(calculateWidth(position.latitude),20,""+String(position.altitude,5));
+  display.drawString(0, 20, "" + String(position.longitude, 5));
+  display.drawString(0, 30, "" + String(position.altitude, 5));
 }
 
 void displayTime()
