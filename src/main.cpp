@@ -12,6 +12,7 @@
 #include <SoftwareSerial.h>
 #include <string>
 #include <format>
+using namespace std;
 
 // #include "gpsTest.h"
 //  Initializing screen object 'display'
@@ -51,11 +52,16 @@ struct
 
 struct
 {
-  bool gps = false;
-  bool screen = true;
-  bool sd = true;
+  bool gps = true;
+  bool screen = false;
+  bool sd = false;
   bool buttons = false;
-} enableFeature;
+  bool map = false;
+  struct {
+    bool lat = true;
+    bool lgt = true;
+  } gpsInfo;
+} feature;
 
 // SPI MicroSD VARIABLES
 // Using default pins btw
@@ -65,7 +71,8 @@ struct
 #define mosi 5
 #define cs 0
 uint8_t cardType;
-
+int displayWidth;
+int displayHeight;
 
 // GPS Vars etc.
 static const int RXPin = 21, TXPin = 20; // !Make sure RX GPS -> TX ESP and vice versa.
@@ -95,10 +102,17 @@ unsigned long last_button_time = 0;
 // variables to keep track of the timing of recent interrupts || To be shared between all buttons.
 unsigned long button_time = 0;
 
+int startFromRight(std::string input){
+return 3;
+  //String inputString = input;
+//return display.getStringWidth(inputString);
+}
+
 void displayLocation()
 {
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.setFont(ArialMT_Plain_10);
+  display.drawString(0,startFromRight(to_string(position.latitude)),""+String(position.altitude,5));
   display.drawString(0, 20, "" + String(position.latitude, 5));
   display.drawString(0, 30, "" + String(position.longitude, 5));
   display.drawString(0, 40, "" + String(position.altitude, 5));
@@ -163,7 +177,7 @@ void timeCounter()
     // Increase seconds counter.
     counter.sec++;
     Serial.println("A second has passed.\n");
-    if (enableFeature.screen == true)
+    if (feature.screen == true)
     {
       displayTime();
     }
@@ -469,19 +483,19 @@ void printLocation()
 void setup()
 {
   Serial.begin(9600);
-  delay(3000);
+  delay(1000);
   Serial.println("Starting setup...");
-  Serial.println("Buttons: " + String(enableFeature.buttons));
-  Serial.println("GPS: " + String(enableFeature.gps));
-  Serial.println("MicroSD: " + String(enableFeature.sd));
+  Serial.println("Buttons: " + String(feature.buttons));
+  Serial.println("GPS: " + String(feature.gps));
+  Serial.println("MicroSD: " + String(feature.sd));
 
-  if (enableFeature.gps == true)
+  if (feature.gps == true)
   { // Starting GPS Module
     Serial.println("Init GPS...");
     ss.begin(GPSBaud);
   }
 
-  if (enableFeature.buttons == true)
+  if (feature.buttons == true)
   {
     // Button init
     Serial.println("Init buttons...");
@@ -489,7 +503,7 @@ void setup()
     button2.setDebounceTime(buttonCooldown);
   }
 
-  if (enableFeature.sd == true)
+  if (feature.sd == true)
   {
     #ifdef REASSIGN_PINS
   SPI.begin(sck, miso, mosi, cs);
@@ -509,9 +523,12 @@ void setup()
   }
 
   // Display init
-  if (enableFeature.screen == true)
+  if (feature.screen == true)
   {
     Serial.println("Display initialization...");
+    displayWidth = display.getWidth();
+    displayHeight = display.getHeight();
+    Serial.printf("Display Resolution: %dx%d",displayWidth,displayHeight);
     display.init();
     display.clear();
     display.flipScreenVertically();
@@ -521,7 +538,7 @@ void setup()
     display.display();
   }
   Serial.println("Waiting before going into loop()...");
-  delay(3000);
+  delay(1500);
 }
 
 void loop()
@@ -531,7 +548,7 @@ void loop()
   timeCounter(); // Internally keeps track of time
 
   // Checks button status
-  if (enableFeature.buttons == true)
+  if (feature.buttons == true)
   {
     button1.loop();
     button2.loop();
@@ -541,7 +558,7 @@ void loop()
 
   // TODO STORAGE IMPLEMENTATION
 
-  if (enableFeature.gps == true)
+  if (feature.gps == true)
   {
     // Fetches data from GPS Module | Should be non blocking.
     while (ss.available() > 0)
@@ -553,11 +570,11 @@ void loop()
     // When data is ready, grab it each 'refreshRate.position' seconds.
     if (currentTime >= timestamp.position + refreshRate.position)
     {
-      timestamp.position = currentTime; // Reset the timer
+      timestamp.position = currentTime; // Reset the timer-
       printLocation();
 
       // NOTE: This needs to be improved.
-      if (enableFeature.screen == true)
+      if (feature.screen == true)
       {
         displayLocation();
       }
@@ -570,7 +587,7 @@ void loop()
     }
   }
   // Checks for which button has been pressed.
-  if (enableFeature.buttons == true)
+  if (feature.buttons == true)
   {
     buttonCheck();
   }
