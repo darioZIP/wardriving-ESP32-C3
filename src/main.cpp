@@ -2,6 +2,7 @@
 
 // Libraries inclusion
 #include <Arduino.h>
+#include "main.h"
 #include <Wire.h>
 #include "SSD1306Wire.h"
 #include <ezButton.h>
@@ -12,6 +13,7 @@
 #include <SoftwareSerial.h>
 #include <string>
 #include <format>
+#include "displayPopulate.h"
 using namespace std;
 
 // #include "gpsTest.h"
@@ -19,6 +21,8 @@ using namespace std;
 #define SDA 7
 #define SCL 6
 SSD1306Wire display(0x3c, SDA, SCL);
+
+int testVar;
 
 struct
 {
@@ -56,12 +60,23 @@ struct
   bool screen = true;
   bool sd = false;
   bool buttons = false;
-  bool map = false;
-  struct {
+  bool menu = false;
+  // Screen 1. Contains (Clock,coordinates,map)
+  struct
+  {
+    bool time = true;
     bool lat = true;
     bool lgt = true;
-  } gpsInfo;
+    bool alt = true;
+    bool map = true;
+  } screen1;
 } feature;
+
+struct
+{
+  int displayWidth;
+  int displayHeight;
+} displaySpec;
 
 // SPI MicroSD VARIABLES
 // Using default pins btw
@@ -71,8 +86,6 @@ struct
 #define mosi 5
 #define cs 0
 uint8_t cardType;
-int displayWidth;
-int displayHeight;
 
 // GPS Vars etc.
 static const int RXPin = 21, TXPin = 20; // !Make sure RX GPS -> TX ESP and vice versa.
@@ -102,42 +115,45 @@ unsigned long last_button_time = 0;
 // variables to keep track of the timing of recent interrupts || To be shared between all buttons.
 unsigned long button_time = 0;
 
+int currentScreen = 1;
 // Calculates start X coordinate so that it is right-centered.
-int calculateOffsetRight(const int& valueWidth) {
- return displayWidth - (valueWidth);
+int calculateOffsetRight(const int &valueWidth)
+{
+  return displayWidth - (valueWidth);
 }
 
 // Calculates the width of the input (Supports String, string and double)
-int calculateWidth(const String& inputString)
+int calculateWidth(const String &inputString)
 {
-  Serial.println("Inside String override");
-  Serial.println(display.getStringWidth(inputString.c_str()));
-  Serial.println(display.getStringWidth(String(inputString)));
   return calculateOffsetRight(display.getStringWidth(inputString.c_str()));
 }
-int calculateWidth(const std::string& inputString){  
-  Serial.println("Inside std::string override");
+int calculateWidth(const std::string &inputString)
+{
   return calculateOffsetRight(display.getStringWidth(inputString.c_str()));
 }
+int calculateWidth(const int16_t &number)
+{
 
-/*
-int calculateWidth(const int16_t& number) {
-  Serial.println("Inside int16_t override");
   int tmp = calculateOffsetRight(display.getStringWidth(String(number)));
   return tmp;
 }
-*/
-int calculateWidth(const double& number) {
-  return calculateOffsetRight(display.getStringWidth(String(number,5)));
+int calculateWidth(const double &number)
+{
+  return calculateOffsetRight(display.getStringWidth(String(number, 5)));
 }
 
 
+void pupulateDisplay() {
+  if (currentScreen = 1) {
+    // Main screen with clock, coordinates and map.
+  }
+}
 
 void displayLocation()
 {
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.setFont(ArialMT_Plain_10);
-  display.drawString(calculateWidth(position.latitude),20,""+String(position.altitude,5));
+  display.drawString(calculateWidth(position.latitude), 20, "" + String(position.altitude, 5));
   display.drawString(0, 20, "" + String(position.longitude, 5));
   display.drawString(0, 30, "" + String(position.altitude, 5));
 }
@@ -513,6 +529,8 @@ void setup()
   Serial.println("GPS: " + String(feature.gps));
   Serial.println("MicroSD: " + String(feature.sd));
 
+  testFunction1();
+
   if (feature.gps == true)
   { // Starting GPS Module
     Serial.println("Init GPS...");
@@ -529,20 +547,23 @@ void setup()
 
   if (feature.sd == true)
   {
-    #ifdef REASSIGN_PINS
-  SPI.begin(sck, miso, mosi, cs);
-  if (!SD.begin(cs)) {
+#ifdef REASSIGN_PINS
+    SPI.begin(sck, miso, mosi, cs);
+    if (!SD.begin(cs))
+    {
 #else
-  if (!SD.begin()) {
+    if (!SD.begin())
+    {
 #endif
-    Serial.println("Card Mount Failed");
-    return;
-  }
-  cardType = SD.cardType();
+      Serial.println("Card Mount Failed");
+      return;
+    }
+    cardType = SD.cardType();
 
-  if (cardType == CARD_NONE) {
-    Serial.println("No SD card attached");
-  }
+    if (cardType == CARD_NONE)
+    {
+      Serial.println("No SD card attached");
+    }
     initSD();
   }
 
@@ -550,9 +571,9 @@ void setup()
   if (feature.screen == true)
   {
     Serial.println("Display initialization...");
-    displayWidth = display.getWidth();
-    displayHeight = display.getHeight();
-    Serial.printf("Display Resolution: %dx%d",displayWidth,displayHeight);
+    displaySpec.displayWidth = display.getWidth();
+    displaySpec.displayHeight = display.getHeight();
+    Serial.printf("Display Resolution: %dx%d", displaySpec.displayWidth, displaySpec.displayHeight);
     display.init();
     display.clear();
     display.flipScreenVertically();
@@ -610,6 +631,11 @@ void loop()
       Serial.println(F("No GPS detected: check wiring."));
     }
   }
+
+  if (currentScreen == 1) {
+
+  }
+
   // Checks for which button has been pressed.
   if (feature.buttons == true)
   {
