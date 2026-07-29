@@ -16,67 +16,13 @@
 #include "displayPopulate.h"
 using namespace std;
 
+
+// Display definitions
 // #include "gpsTest.h"
 //  Initializing screen object 'display'
 #define SDA 7
 #define SCL 6
-SSD1306Wire display(0x3c, SDA, SCL);
-
-int testVar;
-
-struct
-{
-  double latitude = 0;
-  double longitude = 0;
-  double altitude = 0;
-  int refreshRate = 5000; // How often positionition will be fetched by module.
-} position;
-
-struct
-{
-  unsigned long position = 0;
-  unsigned long btn = 0;
-  unsigned long btn1 = 0;
-  unsigned long btn2 = 0;
-  unsigned long sec = 0;
-} timestamp;
-
-struct
-{
-  int position = 5000;
-  int second = 1000;
-  int halfsec = 500;
-} refreshRate;
-
-struct
-{
-  int sec = 0;
-  int min = 0;
-} counter;
-
-struct
-{
-  bool gps = true;
-  bool screen = true;
-  bool sd = false;
-  bool buttons = false;
-  bool menu = false;
-  // Screen 1. Contains (Clock,coordinates,map)
-  struct
-  {
-    bool time = true;
-    bool lat = true;
-    bool lgt = true;
-    bool alt = true;
-    bool map = true;
-  } screen1;
-} feature;
-
-struct
-{
-  int displayWidth;
-  int displayHeight;
-} displaySpec;
+inline SSD1306Wire display(0x3c, SDA, SCL);
 
 // SPI MicroSD VARIABLES
 // Using default pins btw
@@ -87,21 +33,11 @@ struct
 #define cs 0
 uint8_t cardType;
 
-// GPS Vars etc.
-static const int RXPin = 21, TXPin = 20; // !Make sure RX GPS -> TX ESP and vice versa.
-static const uint32_t GPSBaud = 9600;
 // The TinyGPSPlus object
 TinyGPSPlus gps;
 // The serial connection to the GPS device
 SoftwareSerial ss(RXPin, TXPin);
 
-//
-// INTERNAL CLOCK VARIABLES
-unsigned long currentTime = 0; // Current time, fetched from millis()
-unsigned long previousTimeGPS = 0;
-int pollingRate = 20; // Used to choose how often to poll button state.
-
-//
 // BUTTON VARIABLES
 ezButton button1(0);
 ezButton button2(1);
@@ -114,12 +50,13 @@ int lastPressed = 0;
 unsigned long last_button_time = 0;
 // variables to keep track of the timing of recent interrupts || To be shared between all buttons.
 unsigned long button_time = 0;
+unsigned long previousTime;
 
-int currentScreen = 1;
+
 // Calculates start X coordinate so that it is right-centered.
 int calculateOffsetRight(const int &valueWidth)
 {
-  return displayWidth - (valueWidth);
+  return displaySpec.width - (valueWidth);
 }
 
 // Calculates the width of the input (Supports String, string and double)
@@ -137,6 +74,7 @@ int calculateWidth(const int16_t &number)
   int tmp = calculateOffsetRight(display.getStringWidth(String(number)));
   return tmp;
 }
+
 int calculateWidth(const double &number)
 {
   return calculateOffsetRight(display.getStringWidth(String(number, 5)));
@@ -153,7 +91,7 @@ void displayLocation()
 {
   display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.setFont(ArialMT_Plain_10);
-  display.drawString(calculateWidth(position.latitude), 20, "" + String(position.altitude, 5));
+  display.drawString(calculateWidth(position.latitude), 20, "" + String(position.latitude, 5));
   display.drawString(0, 20, "" + String(position.longitude, 5));
   display.drawString(0, 30, "" + String(position.altitude, 5));
 }
@@ -217,12 +155,16 @@ void timeCounter()
     // Increase seconds counter.
     counter.sec++;
     Serial.println("A second has passed.\n");
-    if (feature.screen == true)
-    {
-      displayTime();
-    }
   }
+
+  // Counts up to 5 seconds. Super unoptimized!
+  if (currentTime > timestamp.fivesec + refreshRate.fivesec) {
+    timestamp.fivesec = currentTime;
+    Serial.println("5 Seconds have passed");
 }
+
+}
+
 
 void buttonCheck()
 {
@@ -529,7 +471,7 @@ void setup()
   Serial.println("GPS: " + String(feature.gps));
   Serial.println("MicroSD: " + String(feature.sd));
 
-  testFunction1();
+  // testFunction1();
 
   if (feature.gps == true)
   { // Starting GPS Module
@@ -571,9 +513,9 @@ void setup()
   if (feature.screen == true)
   {
     Serial.println("Display initialization...");
-    displaySpec.displayWidth = display.getWidth();
-    displaySpec.displayHeight = display.getHeight();
-    Serial.printf("Display Resolution: %dx%d", displaySpec.displayWidth, displaySpec.displayHeight);
+    displaySpec.width = display.getWidth();
+    displaySpec.height = display.getHeight();
+    Serial.printf("Display Resolution: %dx%d", displaySpec.width, displaySpec.height);
     display.init();
     display.clear();
     display.flipScreenVertically();
@@ -601,7 +543,17 @@ void loop()
     int button2_state = button2.getState(); // the state after debounce
   }
 
-  // TODO STORAGE IMPLEMENTATION
+ 
+  if (feature.screen == true) {
+    // Each second, call screenDisplay.
+  if (currentTime > previousTime + refreshRate.second) {
+    previousTime = currentTime;
+    screenDisplay();
+  }
+
+  }
+
+
 
   if (feature.gps == true)
   {
@@ -621,7 +573,8 @@ void loop()
       // NOTE: This needs to be improved.
       if (feature.screen == true)
       {
-        displayLocation();
+        
+        //displayLocation();
       }
     }
 
@@ -630,10 +583,6 @@ void loop()
     {
       Serial.println(F("No GPS detected: check wiring."));
     }
-  }
-
-  if (currentScreen == 1) {
-
   }
 
   // Checks for which button has been pressed.
