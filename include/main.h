@@ -16,14 +16,17 @@ inline struct positionStruct
   int refreshRate = 5000; // How often positionition will be fetched by module.
 } position;
 
-inline struct timestmapStruct
+inline struct timestampStruct
 {
+  unsigned long gpsFetch = 0;
   unsigned long position = 0;
   unsigned long btn = 0;
   unsigned long btn1 = 0;
   unsigned long btn2 = 0;
   unsigned long sec = 0;
   unsigned long fivesec = 0;
+  unsigned long display = 0;
+  unsigned long sd = 0;
 } timestamp;
 
 inline struct refreshrateStruct
@@ -42,11 +45,12 @@ inline struct counterStruct
 
 inline struct featureStruct
 {
-  bool gps = false;
-  bool screen = true;
-  bool sd = false;
+  bool gps = true;
+  bool screen = false;
+  bool sd = true;
   bool buttons = false;
   bool menu = false;
+  bool wifi = false;
   // Screen 1. Contains (Clock,coordinates,map)
   struct
   {

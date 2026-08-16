@@ -1,3 +1,7 @@
+-- TODO
+READ THIS CAREFULLY!
+https://forum.arduino.cc/t/using-millis-for-timing-a-beginners-guide/483573
+
 Note: the SSD1306 library I've been using so far seems to not be working well with platformio/pioarduino. 
 -Seemed like some libraries were a decade-old. Fixed it by manually specifing the framework repository in the platform.ini file
 platform = https://github.com/pioarduino/platform-espressif32/releases/download/stable/platform-espressif32.zip

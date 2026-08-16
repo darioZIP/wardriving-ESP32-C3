@@ -16,27 +16,48 @@
 #include "displayPopulate.h"
 using namespace std;
 
+// Struct for pins definition
+struct {
+  struct { // Left (3.3V) to right (GND) of SD Shield
+    int CS = 13;
+    int MOSI = 26;
+    int SCK = 14;
+    int MISO = 27;
+  } sd;
+
+  struct { 
+    int RX = 35;
+    int TX = 32;
+  } gps;
+
+  struct {
+    int SDA = 33;
+    int SCL = 25;
+  } display;
+
+} pin;
 
 // Display definitions
 // #include "gpsTest.h"
-//  Initializing screen object 'display'
-#define SDA 7
-#define SCL 6
-inline SSD1306Wire display(0x3c, SDA, SCL);
 
-// SPI MicroSD VARIABLES
-// Using default pins btw
+//  Initializing screen object 'display'
+inline SSD1306Wire display(0x3c, pin.display.SDA, pin.display.SCL);
+
+
+/* old SPI variabiles TO BE REMOVED 
 #define REASSIGN_PINS
-#define sck 2
-#define miso 1
-#define mosi 5
-#define cs 0
+#define sck 4
+#define miso 5
+#define mosi 6
+#define cs 7
+*/
 uint8_t cardType;
 
 // The TinyGPSPlus object
 TinyGPSPlus gps;
 // The serial connection to the GPS device
-SoftwareSerial ss(RXPin, TXPin);
+// !!! Should I switch to Hardware Serial when using the dedicated PINS?
+SoftwareSerial ss(pin.gps.RX, pin.gps.TX);
 
 // BUTTON VARIABLES
 ezButton button1(0);
@@ -150,11 +171,12 @@ void timeCounter()
   // Second counter
   if (currentTime > timestamp.sec + refreshRate.second)
   {
+    Serial.println("");
     // Updates seconds timestamp.
     timestamp.sec = currentTime;
     // Increase seconds counter.
     counter.sec++;
-    Serial.println("A second has passed.\n");
+    Serial.printf("Second passed. Count: %d\n",counter.sec);
   }
 
   // Counts up to 5 seconds. Super unoptimized!
@@ -435,6 +457,9 @@ void initSD()
 
 void printLocation()
 {
+  Serial.println("GPS Clock: " + String(gps.time.value()));
+  Serial.println("Signal Strenght: " + String(gps.satellites.value()));
+  Serial.println("Chars processed: " + String(gps.charsProcessed()));
   // 3. Print the data (only if the GPS has a valid fix)
   if (gps.location.isValid())
   {
@@ -456,6 +481,7 @@ void printLocation()
     Serial.println(F("Invalid/Searching for GPS signal..."));
     position.latitude = gps.location.lat();
     position.longitude = gps.location.lng();
+    
     Serial.print("|LAT: " + String(position.latitude, 6));
     Serial.print("|LGT: " + String(position.longitude, 6));
     Serial.println("");
@@ -470,8 +496,6 @@ void setup()
   Serial.println("Buttons: " + String(feature.buttons));
   Serial.println("GPS: " + String(feature.gps));
   Serial.println("MicroSD: " + String(feature.sd));
-
-  // testFunction1();
 
   if (feature.gps == true)
   { // Starting GPS Module
@@ -489,14 +513,10 @@ void setup()
 
   if (feature.sd == true)
   {
-#ifdef REASSIGN_PINS
-    SPI.begin(sck, miso, mosi, cs);
-    if (!SD.begin(cs))
+    Serial.println("init SD...");
+    SPI.begin(pin.sd.SCK, pin.sd.MISO, pin.sd.MOSI, pin.sd.CS);
+    if (!SD.begin(pin.sd.CS))
     {
-#else
-    if (!SD.begin())
-    {
-#endif
       Serial.println("Card Mount Failed");
       return;
     }
@@ -506,9 +526,9 @@ void setup()
     {
       Serial.println("No SD card attached");
     }
-    initSD();
+    initSD(); 
   }
-
+  
   // Display init
   if (feature.screen == true)
   {
@@ -524,6 +544,7 @@ void setup()
     display.drawString(0, 0, "dario.zip");
     display.display();
   }
+
   Serial.println("Waiting before going into loop()...");
   delay(1500);
 }
@@ -533,6 +554,7 @@ void loop()
 
   currentTime = millis();
   timeCounter(); // Internally keeps track of time
+  
 
   // Checks button status
   if (feature.buttons == true)
@@ -546,11 +568,22 @@ void loop()
  
   if (feature.screen == true) {
     // Each second, call screenDisplay.
-  if (currentTime > previousTime + refreshRate.second) {
-    previousTime = currentTime;
+  if (currentTime > timestamp.display + refreshRate.second) {
+    Serial.println("");
+    timestamp.display = currentTime;
     screenDisplay();
   }
+  }
 
+  if (feature.sd == true) {
+
+    if (currentTime > timestamp.sd + refreshRate.second) {
+      timestamp.sd = currentTime;
+      uint64_t cardSize = SD.cardSize() / (1024 * 1024);
+      Serial.print("SD Card Size: ");
+      Serial.print(cardSize);
+      Serial.println("MB"); 
+    }
   }
 
 
@@ -562,6 +595,11 @@ void loop()
     {
       if (gps.encode(ss.read()))
         ;
+      if (feature.screen==true) {
+        display.drawString(54,0,"Encoding GPS...");
+        display.display();
+      }
+        
     }
 
     // When data is ready, grab it each 'refreshRate.position' seconds.
