@@ -1,3 +1,11 @@
+This is my CyberSec Bachelor Thesis Project. 
+The objective is to create a portable device that will scan Wi-Fi Networks (Hashed name, Protection type), their position through a GPS Module, and save all this info on a microSD card.
+
+
+Board being used: ESP32 DEVKIT C LAYOUT
+More specifically, 38 PIN NODE MCU-32S
+
+
 -- TODO
 READ THIS CAREFULLY!
 https://forum.arduino.cc/t/using-millis-for-timing-a-beginners-guide/483573

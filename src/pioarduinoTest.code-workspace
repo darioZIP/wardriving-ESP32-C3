@@ -9,8 +9,8 @@
 			"path": "../../SSD1306sampleCode"
 		},
 		{
-			"name": "wifiScanner",
-			"path": "../../wifiScanner"
+			"name": "scanner",
+			"path": "../../scanner"
 		},
 		{
 			"name": "sdREADER",

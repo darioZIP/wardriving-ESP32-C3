@@ -27,6 +27,7 @@ inline struct timestampStruct
   unsigned long fivesec = 0;
   unsigned long display = 0;
   unsigned long sd = 0;
+  unsigned long wifi = 0;
 } timestamp;
 
 inline struct refreshrateStruct
@@ -35,6 +36,7 @@ inline struct refreshrateStruct
   int second = 1000;
   int fivesec = 5000;
   int halfsec = 500;
+  int tensec = 10000;
 } refreshRate;
 
 inline struct counterStruct
@@ -45,12 +47,11 @@ inline struct counterStruct
 
 inline struct featureStruct
 {
-  bool gps = true;
+  bool gps = false;
   bool screen = false;
-  bool sd = true;
+  bool sd = false;
   bool buttons = false;
   bool menu = false;
-  bool wifi = false;
   // Screen 1. Contains (Clock,coordinates,map)
   struct
   {
@@ -60,6 +61,13 @@ inline struct featureStruct
     bool alt = true;
     bool map = true;
   } screen1;
+
+  // WiFi 
+  struct {
+    bool wifiEnabled = true;
+  } wifi;
+
+
 } feature;
 
 inline struct displayStruct

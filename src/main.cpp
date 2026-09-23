@@ -14,6 +14,9 @@
 #include <string>
 #include <format>
 #include "displayPopulate.h"
+#include "sdFunctions.h"
+#include "wifiModule.h"
+//#include "WiFi.h" Locally in wifiModule.h
 using namespace std;
 
 // Struct for pins definition
@@ -475,6 +478,7 @@ void printLocation()
     Serial.print(position.altitude);
     Serial.println("");
   }
+
   else
   {
 
@@ -527,8 +531,9 @@ void setup()
       Serial.println("No SD card attached");
     }
     initSD(); 
+
+
   }
-  
   // Display init
   if (feature.screen == true)
   {
@@ -545,13 +550,22 @@ void setup()
     display.display();
   }
 
+  // Wifi init
+  if (feature.wifi.wifiEnabled == true) {
+    
+    Serial.println("Enabling WiFi Module. Disconnecting from precious connection");
+
+    wifiModule::init();
+    wifiModule::insideWifi();  // Test function in wifiModule.cpp
+  }
+
+
   Serial.println("Waiting before going into loop()...");
   delay(1500);
 }
 
 void loop()
 {
-
   currentTime = millis();
   timeCounter(); // Internally keeps track of time
   
@@ -586,7 +600,13 @@ void loop()
     }
   }
 
-
+  if (feature.wifi.wifiEnabled == true) {
+    if (currentTime > timestamp.wifi + refreshRate.tensec) {
+      timestamp.wifi = currentTime;
+      Serial.println("Scanning for WiFi networks...");
+      wifiModule::scan();
+    }
+  }
 
   if (feature.gps == true)
   {
