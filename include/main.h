@@ -4,7 +4,7 @@
 
 inline int testVar;
 inline int currentScreen = 1;
-
+extern int wifiCount;
 extern SSD1306Wire display;
 int calculateWidth(const double &number);
 
@@ -27,7 +27,11 @@ inline struct timestampStruct
   unsigned long fivesec = 0;
   unsigned long display = 0;
   unsigned long sd = 0;
-  unsigned long wifi = 0;
+  struct {
+  unsigned long scan = 0;
+  unsigned long show = 0;
+  } wifi;
+  
 } timestamp;
 
 inline struct refreshrateStruct
@@ -65,6 +69,7 @@ inline struct featureStruct
   // WiFi 
   struct {
     bool wifiEnabled = true;
+    bool secType = true;
   } wifi;
 
 

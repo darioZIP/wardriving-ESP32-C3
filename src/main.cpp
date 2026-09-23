@@ -19,6 +19,7 @@
 //#include "WiFi.h" Locally in wifiModule.h
 using namespace std;
 
+int wifiCount = -3;
 // Struct for pins definition
 struct {
   struct { // Left (3.3V) to right (GND) of SD Shield
@@ -554,7 +555,6 @@ void setup()
   if (feature.wifi.wifiEnabled == true) {
     
     Serial.println("Enabling WiFi Module. Disconnecting from precious connection");
-
     wifiModule::init();
     wifiModule::insideWifi();  // Test function in wifiModule.cpp
   }
@@ -601,10 +601,16 @@ void loop()
   }
 
   if (feature.wifi.wifiEnabled == true) {
-    if (currentTime > timestamp.wifi + refreshRate.tensec) {
-      timestamp.wifi = currentTime;
-      Serial.println("Scanning for WiFi networks...");
+    if (currentTime > timestamp.wifi.scan + refreshRate.tensec) {
+      timestamp.wifi.scan = currentTime;
+      Serial.println("Init new wifi scan...");
       wifiModule::scan();
+    }
+
+    if (currentTime >  timestamp.wifi.show + 4000) {
+      timestamp.wifi.show = currentTime;
+      Serial.println("Checking if scan done.");
+      wifiModule::show();
     }
   }
 

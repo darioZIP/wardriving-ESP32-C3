@@ -6,4 +6,5 @@ namespace wifiModule {
 void insideWifi();
 void scan();
 void init();
+void show();
 }
